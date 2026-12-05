@@ -1,7 +1,8 @@
 // MERIDIAN DRIFT — Chart the Veiled Reach. Boot, game loop and all the
 // wiring: input, flight, scan, survey, station, rover, win and lose.
-// A survey skiff, 7 beacon worlds, 12 contracts... no — 8 contract types,
-// 6 refits, 24 discoveries — fuel-planner route calls across a living sector.
+// A survey skiff, 7 beacon worlds, 8 contract types, 6 refits,
+// 24 discoveries — fuel-planner route calls across a living sector with
+// drifting storm cells, wind push, hull icing and storm-recon pay.
 import { CONFIG } from './config.js';
 import { createState, addLog, addToast, showBanner } from './state.js';
 import { createInput, consumeClick, consumeKey } from './input.js';
@@ -33,6 +34,11 @@ import { startGame, restartGame, openStation, closeStation, endRun } from './scr
 import { updateNotifications } from './notifications.js';
 import { stageShot } from './shots.js';
 import { addDiscovery } from './state.js';
+import { updateStormCells } from './stormCells.js';
+import { applyWindPush } from './windPush.js';
+import { updateIcing } from './icingModel.js';
+import { payStormRecon } from './stormReconPayoff.js';
+import { makeTurnaround, updateTurnaround } from './turnaroundStrip.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -113,6 +119,7 @@ function completeSurvey(planet) {
   planet.discovered = true;
   state.stats.surveys += 1;
   const landing = gradeLanding(state, planet);
+  state.turnaround = makeTurnaround(state, landing);
   addDiscovery(state, 'beacon-' + planet.id, 'BEACON — ' + planet.name + ' charted. ' + planet.surveyText);
   showBanner(state, 'BEACON CHARTED — ' + planet.name.toUpperCase(), 'Landing grade ' + landing.grade + ' · Chart ' + chartFromProgress(state) + '%');
   audio.discovery();
@@ -202,6 +209,7 @@ function update(dt) {
     state.ship.vx *= 1 + 0.35 * dt;
     state.ship.vy *= 1 + 0.35 * dt;
   }
+  applyWindPush(state, dt);
   integrateShip(state.ship, dt);
   applyDamping(state.ship, dt);
   faceVelocity(state.ship);
@@ -210,6 +218,8 @@ function update(dt) {
   updateParticles(state, dt);
   if (state.scanCooldown > 0) state.scanCooldown -= dt;
   updateScan(state, dt);
+  updateStormCells(state.sector, dt);
+  updateIcing(state, dt);
   stormDamage(state, dt);
   galeDamage(state, dt);
   if (state.survey) {
@@ -227,6 +237,7 @@ function update(dt) {
   state.interactTarget = nearestInteractable(state);
   checkContracts(state);
   updateNotifications(state, dt);
+  updateTurnaround(state, dt);
   if (state.screen === 'gameover' && !saved) {
     endRun(state);
     saved = true;
@@ -249,11 +260,11 @@ function frame(now) {
     if (click) handleClick(click.x, click.y);
     if (consumeKey(input.keys, 'Enter') && state.screen === 'title') { startGame(state); audio.ensure(); }
     if (consumeKey(input.keys, 'Space') && state.screen === 'sector') {
-      const senja = state.sector.planets[1];
-      const inStorm = Math.hypot(senja.x - state.ship.x, senja.y - state.ship.y) < senja.radius + 60;
       if (fireScan(state)) {
         audio.scan();
-        if (inStorm) state.stats.stormScans += 1;
+        // A scan fired inside storm weather pays the recon: +160 data and
+        // a storm window counted toward the Storm Recon contract.
+        payStormRecon(state);
       }
     }
     if (consumeKey(input.keys, 'KeyE')) {

@@ -1,5 +1,9 @@
 // Logbook: the end-of-run record — every beacon, every discovery, every
 // contract — drawn on the debrief screen as proof the game was finished.
+// Log lines wrap through the shared wrapper now; v1 cut them mid-word
+// with a 48-character slice ('The Veiled Reach i…').
+import { wrapLines } from './textWrap.js';
+
 export function drawLogbook(ctx, state) {
   const x = 700, y = 150, w = 500, h = 420;
   ctx.fillStyle = 'rgba(6, 18, 34, 0.85)';
@@ -24,9 +28,14 @@ export function drawLogbook(ctx, state) {
   ctx.fillText('—', x + 16, yy);
   yy += 20;
   for (const entry of state.log.slice(0, 8)) {
-    ctx.fillStyle = '#d9f7ef';
-    ctx.fillText('SOL ' + String(entry.sol).padStart(2, '0') + '  ' + entry.text.slice(0, 48), x + 16, yy);
-    yy += 18;
+    const prefix = 'SOL ' + String(entry.sol).padStart(2, '0') + '  ';
+    const lines = wrapLines(ctx, prefix + entry.text, w - 32);
+    for (const line of lines.slice(0, 2)) {
+      if (yy > y + h - 16) break;
+      ctx.fillStyle = '#d9f7ef';
+      ctx.fillText(line, x + 16, yy);
+      yy += 18;
+    }
     if (yy > y + h - 16) break;
   }
 }

@@ -1,10 +1,15 @@
 // Discovery log: the running record of everything found, newest first,
 // with the Sol it happened on. It is one of the four things the screenshots
-// must show, so it never scrolls away from the HUD.
-import { solLabel } from './timeSystem.js';
+// must show, so it never scrolls away from the HUD — and every row is
+// measured before it is drawn, so a long entry wraps instead of running
+// past the panel edge or colliding with the next row. Entries that cannot
+// fit whole are left out, never half-drawn.
+import { wrapLines } from './textWrap.js';
+
+export const LOG_PANEL = { x: 984, y: 96, w: 280, h: 260 };
 
 export function drawDiscoveryLog(ctx, state) {
-  const x = 1000, y = 96, w = 264, h = 236;
+  const { x, y, w, h } = LOG_PANEL;
   ctx.fillStyle = 'rgba(6, 18, 34, 0.82)';
   ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
   ctx.lineWidth = 1;
@@ -21,30 +26,21 @@ export function drawDiscoveryLog(ctx, state) {
   ctx.fillText(state.discovered.length + ' / 24 discoveries', x + 12, y + 36);
   ctx.font = '11px monospace';
   let yy = y + 56;
-  for (const entry of state.log.slice(0, 4)) {
+  const bottom = y + h - 8;
+  for (const entry of state.log) {
+    const lines = wrapLines(ctx, entry.text, w - 24);
+    const rowH = 13 + lines.length * 12 + 8;
+    if (yy + rowH > bottom) break;
     ctx.fillStyle = '#7fa8a0';
     ctx.fillText('SOL ' + String(entry.sol).padStart(2, '0'), x + 12, yy);
     ctx.fillStyle = '#d9f7ef';
-    wrapLogLine(ctx, entry.text, x + 12, yy + 13, w - 24);
-    yy += 42;
-  }
-}
-
-function wrapLogLine(ctx, text, x, y, maxWidth) {
-  const words = text.split(' ');
-  let line = '';
-  let yy = y;
-  for (const word of words) {
-    const test = line ? line + ' ' + word : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      ctx.fillText(line, x, yy);
-      line = word;
-      yy += 12;
-    } else {
-      line = test;
+    let ly = yy + 13;
+    for (const line of lines) {
+      ctx.fillText(line, x + 12, ly);
+      ly += 12;
     }
+    yy += rowH;
   }
-  if (line) ctx.fillText(line, x, yy);
 }
 
 export function logEntryCount(state) {

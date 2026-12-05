@@ -1,8 +1,10 @@
 // Builds the Veiled Reach from a seed: fixed beacon worlds (hand-placed so
-// every route reads the same) plus seeded stars, nebulae and minor sites.
+// every route reads the same) plus seeded stars, nebulae, minor sites and
+// the four drifting storm cells that make the weather.
 import { CONFIG } from './config.js';
 import { createRng, range, rangeInt, pick } from './random.js';
 import { PLANETS } from './planetCatalog.js';
+import { createStormCells } from './stormCells.js';
 
 const SITE_KINDS = [
   { kind: 'derelict', label: 'Derelict', weight: 3 },
@@ -54,7 +56,8 @@ export function generateSector(seed) {
       });
     }
   }
-  return { stars, nebulas, planets, sites };
+  const stormCells = createStormCells(rng);
+  return { stars, nebulas, planets, sites, stormCells };
 }
 
 function roman(n) {

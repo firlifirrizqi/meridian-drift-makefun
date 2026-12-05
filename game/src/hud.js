@@ -1,10 +1,15 @@
 // HUD: every resource as a number, always on screen — fuel, hull,
 // supplies, survey data, credits and chart percent — plus the fuel
-// planner's verdict on the current route.
+// planner's verdict on the current route, the icing readout and the
+// storm chip. Resource bars live in hudResources.js; the storm chip in
+// stormWarning.js; the objective line in objectives.js.
 import { CONFIG } from './config.js';
 import { solLabel } from './timeSystem.js';
-import { fuelPercent, waypointPlan, bingoFuel } from './fuelPlanner.js';
+import { waypointPlan } from './fuelPlanner.js';
+import { drawResourceBars } from './hudResources.js';
+import { drawStormChip } from './stormWarning.js';
 import { drawObjective } from './objectives.js';
+import { icingColour } from './icingModel.js';
 
 export function drawHud(ctx, state) {
   ctx.fillStyle = 'rgba(6, 18, 34, 0.82)';
@@ -14,9 +19,7 @@ export function drawHud(ctx, state) {
   ctx.fill();
   ctx.stroke();
   ctx.textAlign = 'left';
-  drawResource(ctx, 30, 30, 'FUEL', Math.round(state.fuel) + ' / ' + state.fuelMax, state.fuel / state.fuelMax, bingoFuel(state) ? '#fb7185' : '#5eead4');
-  drawResource(ctx, 210, 30, 'HULL', Math.round(state.hull) + '%', state.hull / state.hullMax, state.hull < 30 ? '#fb7185' : '#5eead4');
-  drawResource(ctx, 360, 30, 'SUPPLIES', state.supplies + 'd', state.supplies / CONFIG.suppliesMax, state.supplies <= 5 ? '#fb7185' : '#5eead4');
+  drawResourceBars(ctx, state);
   ctx.fillStyle = '#d9f7ef';
   ctx.font = 'bold 15px monospace';
   ctx.fillText('DATA ' + state.data.toLocaleString(), 520, 32);
@@ -28,6 +31,12 @@ export function drawHud(ctx, state) {
   ctx.fillStyle = '#7fa8a0';
   ctx.font = '12px monospace';
   ctx.fillText(solLabel(state.clock) + '  ·  ' + state.sector.planets.filter((p) => p.surveyed).length + '/7 beacons', 660, 52);
+  ctx.fillStyle = icingColour(state.icing || 0);
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText('❄ ICE ' + Math.round(state.icing || 0) + '%', 830, 32);
+  ctx.fillStyle = '#7fa8a0';
+  ctx.font = '12px monospace';
+  ctx.fillText('4 storm cells', 830, 52);
   const plan = waypointPlan(state);
   if (plan) {
     ctx.fillStyle = plan.affordable ? '#5eead4' : '#fb7185';
@@ -38,21 +47,9 @@ export function drawHud(ctx, state) {
     );
   }
   if (state.screen === 'sector') drawObjective(ctx, state);
+  drawStormChip(ctx, state);
   drawInteractPrompt(ctx, state);
-  void fuelPercent;
-}
-
-function drawResource(ctx, x, y, label, value, frac, colour) {
-  ctx.fillStyle = '#7fa8a0';
-  ctx.font = '11px monospace';
-  ctx.fillText(label, x, y - 6);
-  ctx.fillStyle = '#d9f7ef';
-  ctx.font = 'bold 15px monospace';
-  ctx.fillText(value, x, y + 12);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
-  ctx.fillRect(x, y + 18, 130, 6);
-  ctx.fillStyle = colour;
-  ctx.fillRect(x, y + 18, 130 * Math.max(0, Math.min(1, frac)), 6);
+  void CONFIG;
 }
 
 function drawInteractPrompt(ctx, state) {

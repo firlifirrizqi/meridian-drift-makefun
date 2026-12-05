@@ -1,6 +1,8 @@
 // Debrief: the CHART COMPLETE screen — grade, statistics and the logbook.
 // This is the proof the game has an ending, and it is one of the screenshots.
+// v2 adds the last-turnaround receipt and the storm statistics.
 import { drawLogbook } from './logbook.js';
+import { drawDebriefTurnaround } from './debriefTurnaround.js';
 import { solLabel } from './timeSystem.js';
 
 export function drawDebrief(ctx, state) {
@@ -29,9 +31,11 @@ export function drawDebrief(ctx, state) {
     ['Rover samples', String(state.stats.samples) + ' / 3'],
     ['Hull remaining', Math.round(state.hull) + '%'],
     ['Credits', String(state.credits)],
+    ['Storm windows mapped', String(state.stats.stormScans)],
+    ['Peak hull icing', Math.round(state.icingPeak || 0) + '%'],
   ];
   ctx.textAlign = 'left';
-  let yy = 320;
+  let yy = 300;
   for (const [label, value] of rows) {
     ctx.fillStyle = '#7fa8a0';
     ctx.font = '14px monospace';
@@ -40,8 +44,9 @@ export function drawDebrief(ctx, state) {
     ctx.textAlign = 'right';
     ctx.fillText(value, 560, yy);
     ctx.textAlign = 'left';
-    yy += 28;
+    yy += 26;
   }
+  drawDebriefTurnaround(ctx, state);
   drawLogbook(ctx, state);
   ctx.fillStyle = '#7fa8a0';
   ctx.font = '13px monospace';
